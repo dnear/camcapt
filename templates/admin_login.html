@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - CamCapt</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="admin-login">
+    <div class="login-container">
+        <div class="login-box">
+            <div class="login-header">
+                <h1>🔐 Admin Login</h1>
+                <p>CamCapt Management System</p>
+            </div>
+            
+            {% if error %}
+            <div class="alert alert-error">
+                {{ error }}
+            </div>
+            {% endif %}
+            
+            <form method="POST" action="/admin/login" class="login-form">
+                <div class="form-group">
+                    <label for="username">Username:</label>
+                    <input type="text" id="username" name="username" required 
+                           placeholder="Masukkan username" value="admin">
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">Password:</label>
+                    <input type="password" id="password" name="password" required 
+                           placeholder="Masukkan password" value="admin123">
+                </div>
+                
+                <button type="submit" class="btn btn-primary btn-login">
+                    🚀 Login
+                </button>
+            </form>
+            
+            <div class="login-info">
+                <h3>📋 Informasi Server</h3>
+                <div class="server-info">
+                    <p><strong>URL Client:</strong> http://[IP_SERVER]:5000</p>
+                    <p><strong>URL Admin:</strong> http://[IP_SERVER]:5000/admin</p>
+                    <p><strong>Default Login:</strong> admin / admin123</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
