@@ -62,6 +62,20 @@ header h1 {
     border: 2px solid var(--border);
 }
 
+/* Tambahkan di bagian CSS yang sudah ada */
+.status-message.info {
+    background: #d1ecf1;
+    color: #0c5460;
+    border: 1px solid #bee5eb;
+}
+
+.auto-start-indicator {
+    text-align: center;
+    padding: 20px;
+    font-size: 1.1em;
+    color: #2196F3;
+}
+
 /* Permission Box */
 .permission-box {
     background: var(--light);

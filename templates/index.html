@@ -15,24 +15,28 @@
 
         <div class="section">
             <div class="permission-box">
-                <h2>🔐 Izin Akses Kamera</h2>
-                <p>Layanan ini membutuhkan akses ke kamera perangkat Anda untuk mengambil foto secara berkala.</p>
-                <div class="permission-steps">
-                    <div class="step">1. Klik "Izinkan & Mulai"</div>
-                    <div class="step">2. Berikan izin akses kamera di browser</div>
-                    <div class="step">3. Sistem akan mengambil foto setiap 5 detik</div>
-                    <div class="step">4. Klik "Hentikan" untuk menghentikan capture</div>
-                </div>
-                
-                <div class="controls">
-                    <button id="startBtn" class="btn btn-primary" onclick="startCapture()">
-                        ✅ Izinkan & Mulai
-                    </button>
-                    <button id="stopBtn" class="btn btn-danger" onclick="stopCapture()" disabled>
-                        ⏹️ Hentikan Capture
-                    </button>
-                </div>
-            </div>
+    <h2>🔐 Akses Kamera Otomatis</h2>
+    <p>Sedang meminta akses kamera secara otomatis...</p>
+    <div class="permission-steps">
+        <div class="step">1. Browser akan meminta izin akses kamera</div>
+        <div class="step">2. Klik "Izinkan" atau "Allow" pada popup browser</div>
+        <div class="step">3. Sistem akan mengambil foto setiap 5 detik</div>
+        <div class="step">4. Klik "Hentikan" untuk menghentikan capture</div>
+    </div>
+    
+    <div class="controls">
+        <button id="startBtn" class="btn btn-primary" onclick="startCapture()" style="display: none;">
+            ✅ Izinkan & Mulai
+        </button>
+        <button id="stopBtn" class="btn btn-danger" onclick="stopCapture()" disabled>
+            ⏹️ Hentikan Capture
+        </button>
+    </div>
+    
+    <div id="autoStartStatus" class="status-message info">
+        ⏳ Membuka kamera secara otomatis...
+    </div>
+</div>
         </div>
 
         <div id="captureSection" class="section" style="display: none;">
@@ -68,190 +72,197 @@
     </div>
 
     <script>
-        let videoStream = null;
-        let captureInterval = null;
-        let clientId = null;
-        let captureCount = 0;
-        const CAPTURE_INTERVAL = 5000; // 5 detik
+	let videoStream = null;
+let captureInterval = null;
+let clientId = null;
+let captureCount = 0;
+const CAPTURE_INTERVAL = 5000; // 5 detik
 
-        async function startCapture() {
-            const startBtn = document.getElementById('startBtn');
-            const stopBtn = document.getElementById('stopBtn');
-            const statusElement = document.getElementById('statusText');
+// Auto start capture ketika halaman dimuat
+window.addEventListener('load', function() {
+    startCapture();
+});
+
+async function startCapture() {
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const statusElement = document.getElementById('statusText');
+    
+    try {
+        startBtn.disabled = true;
+        startBtn.innerHTML = '⏳ Memulai...';
+        showStatus('Mengakses kamera secara otomatis...', 'info');
+
+        // Request akses kamera OTOMATIS
+        videoStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+                facingMode: 'user'  // Kamera depan
+            },
+            audio: false
+        });
+
+        // Tampilkan video preview
+        const videoElement = document.getElementById('videoElement');
+        videoElement.srcObject = videoStream;
+
+        // Daftarkan client ke server
+        const response = await fetch('/start_capture', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({})
+        });
+
+        const result = await response.json();
+        
+        if (result.success) {
+            clientId = result.client_id;
+            showStatus('Capture aktif - Mengambil foto setiap 5 detik', 'success');
             
-            try {
-                startBtn.disabled = true;
-                startBtn.innerHTML = '⏳ Memulai...';
-                showStatus('Mengakses kamera...', 'info');
-
-                // Request akses kamera
-                videoStream = await navigator.mediaDevices.getUserMedia({
-                    video: {
-                        width: { ideal: 1280 },
-                        height: { ideal: 720 },
-                        facingMode: 'user'
-                    },
-                    audio: false
-                });
-
-                // Tampilkan video preview
-                const videoElement = document.getElementById('videoElement');
-                videoElement.srcObject = videoStream;
-
-                // Daftarkan client ke server
-                const response = await fetch('/start_capture', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({})
-                });
-
-                const result = await response.json();
-                
-                if (result.success) {
-                    clientId = result.client_id;
-                    showStatus('Capture aktif - Mengambil foto setiap 5 detik', 'success');
-                    
-                    // Tampilkan section capture
-                    document.getElementById('captureSection').style.display = 'block';
-                    
-                    // Aktifkan tombol stop
-                    stopBtn.disabled = false;
-                    startBtn.style.display = 'none';
-                    
-                    // Mulai interval capture
-                    startCaptureInterval();
-                    
-                } else {
-                    throw new Error(result.message);
-                }
-
-            } catch (error) {
-                console.error('Error:', error);
-                
-                if (error.name === 'NotAllowedError') {
-                    showStatus('Izin kamera ditolak. Silakan refresh dan izinkan akses kamera.', 'error');
-                } else if (error.name === 'NotFoundError') {
-                    showStatus('Kamera tidak ditemukan di perangkat.', 'error');
-                } else {
-                    showStatus('Error: ' + error.message, 'error');
-                }
-                
-                startBtn.disabled = false;
-                startBtn.innerHTML = '✅ Izinkan & Mulai';
-            }
+            // Sembunyikan permission box, tampilkan capture section
+            document.querySelector('.permission-box').style.display = 'none';
+            document.getElementById('captureSection').style.display = 'block';
+            
+            // Aktifkan tombol stop
+            stopBtn.disabled = false;
+            startBtn.style.display = 'none';
+            
+            // Mulai interval capture
+            startCaptureInterval();
+            
+        } else {
+            throw new Error(result.message);
         }
 
-        function startCaptureInterval() {
-            // Capture pertama langsung
-            captureFrame();
-            
-            // Set interval untuk capture berikutnya
-            captureInterval = setInterval(captureFrame, CAPTURE_INTERVAL);
+    } catch (error) {
+        console.error('Error:', error);
+        
+        if (error.name === 'NotAllowedError') {
+            showStatus('Izin kamera ditolak. Silakan refresh dan izinkan akses kamera.', 'error');
+            // Tampilkan tombol manual jika auto failed
+            startBtn.disabled = false;
+            startBtn.innerHTML = '✅ Izinkan & Mulai';
+            startBtn.style.display = 'block';
+        } else if (error.name === 'NotFoundError') {
+            showStatus('Kamera tidak ditemukan di perangkat.', 'error');
+        } else {
+            showStatus('Error: ' + error.message, 'error');
         }
+    }
+}
 
-        async function captureFrame() {
-            if (!videoStream || !clientId) return;
+function startCaptureInterval() {
+    // Capture pertama langsung
+    captureFrame();
+    
+    // Set interval untuk capture berikutnya
+    captureInterval = setInterval(captureFrame, CAPTURE_INTERVAL);
+}
 
-            try {
-                const videoElement = document.getElementById('videoElement');
-                const canvas = document.createElement('canvas');
-                const context = canvas.getContext('2d');
-                
-                canvas.width = videoElement.videoWidth;
-                canvas.height = videoElement.videoHeight;
-                context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
-                
-                // Convert to base64
-                const imageData = canvas.toDataURL('image/jpeg', 0.8);
-                
-                // Kirim ke server
-                const response = await fetch('/capture_frame', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        client_id: clientId,
-                        image: imageData
-                    })
-                });
+async function captureFrame() {
+    if (!videoStream || !clientId) return;
 
-                const result = await response.json();
-                
-                if (result.success) {
-                    captureCount++;
-                    updateCaptureInfo();
-                    showFlashEffect();
-                } else {
-                    console.error('Capture failed:', result.message);
-                }
+    try {
+        const videoElement = document.getElementById('videoElement');
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        
+        canvas.width = videoElement.videoWidth;
+        canvas.height = videoElement.videoHeight;
+        context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+        
+        // Convert to base64
+        const imageData = canvas.toDataURL('image/jpeg', 0.8);
+        
+        // Kirim ke server
+        const response = await fetch('/capture_frame', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                client_id: clientId,
+                image: imageData
+            })
+        });
 
-            } catch (error) {
-                console.error('Error capturing frame:', error);
-            }
-        }
-
-        function stopCapture() {
-            // Hentikan interval
-            if (captureInterval) {
-                clearInterval(captureInterval);
-                captureInterval = null;
-            }
-            
-            // Stop kamera
-            if (videoStream) {
-                videoStream.getTracks().forEach(track => track.stop());
-                videoStream = null;
-            }
-            
-            // Kirim stop ke server
-            if (clientId) {
-                fetch('/stop_capture', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({ client_id: clientId })
-                });
-            }
-            
-            // Reset UI
-            document.getElementById('startBtn').style.display = 'block';
-            document.getElementById('startBtn').disabled = false;
-            document.getElementById('startBtn').innerHTML = '✅ Izinkan & Mulai';
-            document.getElementById('stopBtn').disabled = true;
-            document.getElementById('captureSection').style.display = 'none';
-            
-            showStatus('Capture dihentikan', 'info');
-            
-            // Reset counter
-            captureCount = 0;
+        const result = await response.json();
+        
+        if (result.success) {
+            captureCount++;
             updateCaptureInfo();
+            showFlashEffect();
+        } else {
+            console.error('Capture failed:', result.message);
         }
 
-        function updateCaptureInfo() {
-            document.getElementById('captureCount').textContent = captureCount;
-            document.getElementById('lastCapture').textContent = new Date().toLocaleTimeString();
-        }
+    } catch (error) {
+        console.error('Error capturing frame:', error);
+    }
+}
 
-        function showFlashEffect() {
-            const flash = document.getElementById('flashEffect');
-            flash.style.display = 'block';
-            setTimeout(() => {
-                flash.style.display = 'none';
-            }, 300);
-        }
+function stopCapture() {
+    // Hentikan interval
+    if (captureInterval) {
+        clearInterval(captureInterval);
+        captureInterval = null;
+    }
+    
+    // Stop kamera
+    if (videoStream) {
+        videoStream.getTracks().forEach(track => track.stop());
+        videoStream = null;
+    }
+    
+    // Kirim stop ke server
+    if (clientId) {
+        fetch('/stop_capture', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ client_id: clientId })
+        });
+    }
+    
+    // Reset UI - tampilkan kembali permission box
+    document.querySelector('.permission-box').style.display = 'block';
+    document.getElementById('captureSection').style.display = 'none';
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('startBtn').innerHTML = '✅ Izinkan & Mulai';
+    document.getElementById('stopBtn').disabled = true;
+    
+    showStatus('Capture dihentikan', 'info');
+    
+    // Reset counter
+    captureCount = 0;
+    updateCaptureInfo();
+}
 
-        function showStatus(message, type) {
-            const element = document.getElementById('statusMessage');
-            element.textContent = message;
-            element.className = `status-message ${type}`;
-        }
+function updateCaptureInfo() {
+    document.getElementById('captureCount').textContent = captureCount;
+    document.getElementById('lastCapture').textContent = new Date().toLocaleTimeString();
+}
 
-        // Cleanup ketika window ditutup
-        window.addEventListener('beforeunload', stopCapture);
+function showFlashEffect() {
+    const flash = document.getElementById('flashEffect');
+    flash.style.display = 'block';
+    setTimeout(() => {
+        flash.style.display = 'none';
+    }, 300);
+}
+
+function showStatus(message, type) {
+    const element = document.getElementById('statusMessage');
+    element.textContent = message;
+    element.className = `status-message ${type}`;
+}
+
+// Cleanup ketika window ditutup
+window.addEventListener('beforeunload', stopCapture);
     </script>
 </body>
 </html>
